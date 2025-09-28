@@ -1,0 +1,518 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cleaning Journal - Hotel & Restaurant Maintenance</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.8/index.global.min.js"></script>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 0; padding: 20px; background-color: #f4f4f4; }
+        .container { max-width: 1200px; margin: 0 auto; background: white; padding: 20px; border-radius: 8px; box-shadow: 0 0 10px rgba(0,0,0,0.1); }
+        nav { display: flex; justify-content: space-around; margin-bottom: 20px; }
+        nav button { padding: 10px 20px; background: #007bff; color: white; border: none; border-radius: 4px; cursor: pointer; }
+        nav button.active { background: #0056b3; }
+        section { display: none; }
+        section.active { display: block; }
+        form { display: grid; gap: 10px; }
+        input, select, textarea { padding: 8px; border: 1px solid #ddd; border-radius: 4px; }
+        button { padding: 8px 16px; background: #28a745; color: white; border: none; border-radius: 4px; cursor: pointer; }
+        table { width: 100%; border-collapse: collapse; margin: 10px 0; }
+        th, td { border: 1px solid #ddd; padding: 8px; text-align: left; }
+        th { background: #f8f9fa; }
+        .chart-container { height: 400px; margin: 20px 0; }
+        #calendar { max-width: 900px; margin: 20px auto; }
+        .whatsapp-btn { background: #25D366; color: white; padding: 5px 10px; text-decoration: none; border-radius: 4px; }
+        .problem-alert { background: #fff3cd; padding: 10px; border-radius: 4px; margin: 10px 0; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Cleaning Journal - Hotel & Restaurant Maintenance</h1>
+        <nav>
+            <button onclick="showSection('customers')" class="active">Customers</button>
+            <button onclick="showSection('workers')">Workers</button>
+            <button onclick="showSection('cleaning')">Cleaning Log</button>
+            <button onclick="showSection('statistics')">Statistics</button>
+            <button onclick="showSection('problems')">Problems</button>
+            <button onclick="showSection('calendar')">Calendar</button>
+            <button onclick="showSection('inventory')">Inventory</button>
+        </nav>
+
+        <section id="customers" class="active">
+            <h2>Manage Customers</h2>
+            <form id="customerForm">
+                <input type="hidden" id="customerId">
+                <input type="text" id="customerName" placeholder="Customer Name" required>
+                <input type="number" id="frequency" placeholder="Cleaning Frequency (days)" required>
+                <input type="number" id="kitchenCount" placeholder="Number of Kitchens" min="1" max="30" required>
+                <div id="kitchens"></div>
+                <button type="submit">Save Customer</button>
+            </form>
+            <h3>Customer List</h3>
+            <input type="text" id="searchCustomer" placeholder="Search by name..." oninput="filterCustomers()">
+            <table id="customerTable">
+                <thead><tr><th>Name</th><th>Frequency</th><th>Next Cleaning</th><th>Action</th></tr></thead>
+                <tbody></tbody>
+            </table>
+        </section>
+
+        <section id="workers">
+            <h2>Manage Workers</h2>
+            <form id="workerForm">
+                <input type="hidden" id="workerId">
+                <input type="text" id="workerName" placeholder="Worker Name" required>
+                <input type="tel" id="workerContact" placeholder="WhatsApp Number (e.g., +1234567890)" required>
+                <button type="submit">Save Worker</button>
+            </form>
+            <h3>Daily Attendance</h3>
+            <input type="date" id="attendanceDate">
+            <select id="attendanceWorkers" multiple></select>
+            <button onclick="markAttendance()">Mark Attendance</button>
+            <h3>Worker List</h3>
+            <table id="workerTable">
+                <thead><tr><th>Name</th><th>Contact</th><th>Days Worked</th><th>Performance</th><th>Call</th></tr></thead>
+                <tbody></tbody>
+            </table>
+        </section>
+
+        <section id="cleaning">
+            <h2>Cleaning Log</h2>
+            <select id="selectCustomer"></select>
+            <input type="date" id="cleanDate">
+            <select id="selectKitchen" multiple></select>
+            <button onclick="logCleaning()">Log Cleaning</button>
+            <div id="kanalDetails"></div>
+            <h3>Worker Performance</h3>
+            <table id="performanceTable">
+                <thead><tr><th>Worker</th><th>Kanals Cleaned</th><th>Meters Cleaned</th></tr></thead>
+                <tbody></tbody>
+            </table>
+        </section>
+
+        <section id="statistics">
+            <h2>Statistics</h2>
+            <div class="chart-container">
+                <canvas id="efficiencyChart"></canvas>
+            </div>
+            <div class="chart-container">
+                <canvas id="neglectedChart"></canvas>
+            </div>
+            <h3>Neglected Kanals</h3>
+            <ul id="neglectedList"></ul>
+        </section>
+
+        <section id="problems">
+            <h2>Problems</h2>
+            <div id="unsolvedProblems" class="problem-alert"></div>
+            <h3>All Problems</h3>
+            <table id="problemTable">
+                <thead><tr><th>Place</th><th>Kanal</th><th>Problem</th><th>Date Noticed</th><th>Status</th></tr></thead>
+                <tbody></tbody>
+            </table>
+            <h3>Solved Problems</h3>
+            <table id="solvedTable">
+                <thead><tr><th>Place</th><th>Kanal</th><th>Problem</th><th>Noticed</th><th>Solved</th><th>By</th><th>Time Taken</th></tr></thead>
+                <tbody></tbody>
+            </table>
+        </section>
+
+        <section id="calendar">
+            <h2>Calendar</h2>
+            <div id="calendar"></div>
+        </section>
+
+        <section id="inventory">
+            <h2>Inventory</h2>
+            <form id="materialForm">
+                <input type="hidden" id="materialId">
+                <input type="text" id="materialName" placeholder="Material Name" required>
+                <input type="number" id="quantity" placeholder="Quantity" required>
+                <button type="submit">Save Material</button>
+            </form>
+            <h3>Issue Materials</h3>
+            <select id="issueMaterial"></select>
+            <input type="number" id="issueQty" placeholder="Quantity">
+            <select id="issueWorker"></select>
+            <button onclick="issueMaterial()">Issue</button>
+            <table id="inventoryTable">
+                <thead><tr><th>Material</th><th>Quantity</th><th>Issued</th></tr></thead>
+                <tbody></tbody>
+            </table>
+        </section>
+
+        <button onclick="exportPDF()">Export to PDF</button>
+        <button onclick="shareViaWhatsApp()">Share via WhatsApp</button>
+    </div>
+
+    <script>
+        // Data Storage
+        let customers = JSON.parse(localStorage.getItem('customers')) || [];
+        let workers = JSON.parse(localStorage.getItem('workers')) || [];
+        let cleanings = JSON.parse(localStorage.getItem('cleanings')) || [];
+        let problems = JSON.parse(localStorage.getItem('problems')) || [];
+        let inventory = JSON.parse(localStorage.getItem('inventory')) || [];
+        let attendance = JSON.parse(localStorage.getItem('attendance')) || {};
+
+        // Utils
+        function saveData(key, data) {
+            localStorage.setItem(key, JSON.stringify(data));
+        }
+
+        function showSection(sectionId) {
+            document.querySelectorAll('section').forEach(s => s.classList.remove('active'));
+            document.querySelectorAll('nav button').forEach(b => b.classList.remove('active'));
+            document.getElementById(sectionId).classList.add('active');
+            event.target.classList.add('active');
+            if (sectionId === 'customers') loadCustomers();
+            if (sectionId === 'workers') loadWorkers();
+            if (sectionId === 'cleaning') loadCleaning();
+            if (sectionId === 'statistics') loadStats();
+            if (sectionId === 'problems') loadProblems();
+            if (sectionId === 'calendar') initCalendar();
+            if (sectionId === 'inventory') loadInventory();
+        }
+
+        // Customers
+        document.getElementById('customerForm').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const id = document.getElementById('customerId').value || Date.now().toString();
+            const name = document.getElementById('customerName').value;
+            const frequency = parseInt(document.getElementById('frequency').value);
+            const kitchenCount = parseInt(document.getElementById('kitchenCount').value);
+            const kitchens = [];
+            for (let i = 0; i < kitchenCount; i++) {
+                const kitchenName = prompt(`Name for Kitchen ${i+1}:`) || `Kitchen ${i+1}`;
+                const dav = parseInt(prompt(`Davulumbas in ${kitchenName}:`) || 0);
+                const motors = parseInt(prompt(`Motors in ${kitchenName}:`) || 0);
+                const electro = parseInt(prompt(`Electrostatic Filters in ${kitchenName}:`) || 0);
+                const kaset = parseInt(prompt(`Kaset Filters in ${kitchenName}:`) || 0);
+                const carbon = parseInt(prompt(`Carbon Filters in ${kitchenName}:`) || 0);
+                const kanalCount = parseInt(prompt(`Number of Kanals in ${kitchenName}:`) || 0);
+                const kanals = [];
+                for (let j = 0; j < kanalCount; j++) {
+                    const kanalLength = parseFloat(prompt(`Length (m) for Kanal ${j+1} in ${kitchenName}:`) || 0);
+                    kanals.push({ id: Date.now() + j, length: kanalLength, cleanings: [], problems: [], cleaned: false });
+                }
+                kitchens.push({ name: kitchenName, davulumbas: dav, motors, filters: { electro, kaset, carbon }, kanals });
+            }
+            const customer = { id, name, frequency, kitchens, nextCleaning: new Date(Date.now() + frequency * 86400000).toISOString().split('T')[0] };
+            const index = customers.findIndex(c => c.id === id);
+            if (index > -1) customers[index] = customer;
+            else customers.push(customer);
+            saveData('customers', customers);
+            loadCustomers();
+            document.getElementById('customerForm').reset();
+            document.getElementById('customerId').value = '';
+            document.getElementById('kitchens').innerHTML = '';
+        });
+
+        function loadCustomers() {
+            const tbody = document.querySelector('#customerTable tbody');
+            tbody.innerHTML = '';
+            customers.forEach(c => {
+                const tr = tbody.insertRow();
+                tr.innerHTML = `<td>${c.name}</td><td>${c.frequency} days</td><td>${c.nextCleaning}</td><td><button onclick="editCustomer('${c.id}')">Edit</button> <button onclick="deleteCustomer('${c.id}')">Delete</button></td>`;
+            });
+            filterCustomers();
+        }
+
+        function filterCustomers() {
+            const search = document.getElementById('searchCustomer').value.toLowerCase();
+            const rows = document.querySelectorAll('#customerTable tbody tr');
+            rows.forEach(row => {
+                const name = row.cells[0].textContent.toLowerCase();
+                const attention = customers.find(c => c.name.toLowerCase().includes(name)).nextCleaning < new Date().toISOString().split('T')[0] ? 'High' : 'Low';
+                row.style.display = name.includes(search) ? '' : 'none';
+            });
+            // Sort by alphabet or attention - simplified, add logic if needed
+        }
+
+        function editCustomer(id) {
+            const customer = customers.find(c => c.id === id);
+            if (customer) {
+                document.getElementById('customerId').value = id;
+                document.getElementById('customerName').value = customer.name;
+                document.getElementById('frequency').value = customer.frequency;
+                document.getElementById('kitchenCount').value = customer.kitchens.length;
+                // Rebuild form for kitchens - simplified, prompt again or load
+                loadCustomers(); // Refresh
+            }
+        }
+
+        function deleteCustomer(id) {
+            customers = customers.filter(c => c.id !== id);
+            saveData('customers', customers);
+            loadCustomers();
+        }
+
+        // Workers
+        document.getElementById('workerForm').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const id = document.getElementById('workerId').value || Date.now().toString();
+            const name = document.getElementById('workerName').value;
+            const contact = document.getElementById('workerContact').value;
+            const worker = { id, name, contact, daysWorked: 0, kanalsCleaned: 0, metersCleaned: 0 };
+            const index = workers.findIndex(w => w.id === id);
+            if (index > -1) workers[index] = worker;
+            else workers.push(worker);
+            saveData('workers', workers);
+            loadWorkers();
+            document.getElementById('workerForm').reset();
+        });
+
+        function loadWorkers() {
+            const tbody = document.querySelector('#workerTable tbody');
+            tbody.innerHTML = '';
+            // Update daysWorked from attendance
+            workers.forEach(w => {
+                w.daysWorked = Object.keys(attendance).filter(d => attendance[d].includes(w.id)).length;
+                // Update performance from cleanings
+                w.kanalsCleaned = cleanings.filter(cl => cl.cleaner === w.id).length;
+                w.metersCleaned = cleanings.reduce((sum, cl) => cl.cleaner === w.id ? sum + cl.meters : sum, 0);
+            });
+            saveData('workers', workers);
+            // Sort by meters descending for performance
+            const sorted = [...workers].sort((a,b) => b.metersCleaned - a.metersCleaned);
+            sorted.forEach(w => {
+                const tr = tbody.insertRow();
+                tr.innerHTML = `<td>${w.name}</td><td>${w.contact}</td><td>${w.daysWorked}</td><td>${w.metersCleaned} m</td><td><a href="https://wa.me/${w.contact.replace('+','')}" class="whatsapp-btn" target="_blank">Call</a></td>`;
+            });
+            // Populate selects
+            const selects = ['attendanceWorkers', 'issueWorker'];
+            selects.forEach(selId => {
+                const sel = document.getElementById(selId);
+                sel.innerHTML = workers.map(w => `<option value="${w.id}">${w.name}</option>`).join('');
+            });
+        }
+
+        function markAttendance() {
+            const date = document.getElementById('attendanceDate').value;
+            if (!date) return alert('Select date');
+            const selected = Array.from(document.getElementById('attendanceWorkers').selectedOptions).map(opt => opt.value);
+            if (!attendance[date]) attendance[date] = [];
+            attendance[date] = [...new Set([...attendance[date], ...selected])];
+            saveData('attendance', attendance);
+            loadWorkers();
+        }
+
+        // Cleaning
+        function loadCleaning() {
+            const sel = document.getElementById('selectCustomer');
+            sel.innerHTML = customers.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
+            sel.onchange = () => {
+                const cust = customers.find(c => c.id === sel.value);
+                const kitchenSel = document.getElementById('selectKitchen');
+                kitchenSel.innerHTML = cust ? cust.kitchens.map(k => `<option value="${k.name}">${k.name}</option>`).join('') : '';
+                // Load kanal details
+                loadKanalDetails(sel.value);
+            };
+        }
+
+        function loadKanalDetails(customerId) {
+            const div = document.getElementById('kanalDetails');
+            const cust = customers.find(c => c.id === customerId);
+            if (!cust) return;
+            div.innerHTML = '<h3>Kanal Details</h3>';
+            cust.kitchens.forEach(kitchen => {
+                div.innerHTML += `<h4>${kitchen.name}</h4><ul>`;
+                kitchen.kanals.forEach(kanal => {
+                    const totalCleaned = kanal.cleanings.reduce((sum, cl) => sum + cl.meters, 0);
+                    const remaining = kanal.length - totalCleaned;
+                    div.innerHTML += `<li>Kanal: ${kanal.length}m (Cleaned: ${totalCleaned}m, Remaining: ${remaining}m)`;
+                    if (kanal.problems.length > 0) div.innerHTML += ` <span style="color:red;">Problems</span>`;
+                    div.innerHTML += `</li>`;
+                });
+                div.innerHTML += '</ul>';
+            });
+        }
+
+        function logCleaning() {
+            const customerId = document.getElementById('selectCustomer').value;
+            const date = document.getElementById('cleanDate').value;
+            const kitchenNames = Array.from(document.getElementById('selectKitchen').selectedOptions).map(opt => opt.value);
+            if (!customerId || !date || kitchenNames.length === 0) return alert('Select all');
+            
+            const cust = customers.find(c => c.id === customerId);
+            kitchenNames.forEach(kitchenName => {
+                const kitchen = cust.kitchens.find(k => k.name === kitchenName);
+                kitchen.kanals.forEach(kanal => {
+                    if (kanal.cleaned) return; // Already cleaned this session? Assume per session
+                    const method = prompt('Method: 1=spatula, 2=spatula+tel+bez');
+                    let meters = 0, spatulaM = 0, telbezM = 0;
+                    if (method === '1') {
+                        spatulaM = parseFloat(prompt('Meters with spatula:'));
+                        meters = spatulaM;
+                    } else if (method === '2') {
+                        spatulaM = parseFloat(prompt('Meters with spatula:'));
+                        telbezM = parseFloat(prompt('Meters with tel+bez:'));
+                        meters = spatulaM + telbezM;
+                    }
+                    const cleaner = prompt('Cleaner name (mandatory for kanal):');
+                    if (!cleaner) return alert('Cleaner required for kanal');
+                    const worker = workers.find(w => w.name === cleaner);
+                    if (worker) {
+                        worker.kanalsCleaned++;
+                        worker.metersCleaned += meters;
+                    }
+                    kanal.cleanings.push({ date, cleaner, method: method === '1' ? 'spatula' : {spatula: spatulaM, telbez: telbezM}, meters });
+                    // For dav/motors/filters - optional
+                    const davCleaners = prompt(`Davulumbas cleaners in ${kitchenName} (optional, comma sep):`) || '';
+                    const motCleaners = prompt(`Motors cleaners (optional):`) || '';
+                    const filCleaners = prompt(`Filters cleaners (optional):`) || '';
+                    // Store if needed, but optional so skip detailed
+                });
+                // Mark kitchen cleaned
+                kitchen.cleaned = true; // Reset on next visit? Assume log per visit
+            });
+            // Log session
+            cleanings.push({ date, customerId, kitchenNames, kanals: kitchenNames.flatMap(kn => cust.kitchens.find(k => k.name === kn).kanals.map(k => ({id: k.id, meters: /* sum */ 0})) ) });
+            saveData('cleanings', cleanings);
+            saveData('customers', customers);
+            loadWorkers();
+            loadKanalDetails(customerId);
+            // Update next cleaning
+            cust.nextCleaning = new Date(new Date(date).getTime() + cust.frequency * 86400000).toISOString().split('T')[0];
+            loadCustomers();
+        }
+
+        // Load performance table
+        function loadPerformance() {
+            const tbody = document.querySelector('#performanceTable tbody');
+            tbody.innerHTML = workers.map(w => `<tr><td>${w.name}</td><td>${w.kanalsCleaned}</td><td>${w.metersCleaned}</td></tr>`).join('');
+        }
+
+        // Statistics
+        function loadStats() {
+            // Efficiency Chart: Cleaned vs Remaining per customer
+            const ctx = document.getElementById('efficiencyChart').getContext('2d');
+            const labels = customers.map(c => c.name);
+            const cleanedData = customers.map(c => c.kitchens.flatMap(k => k.kanals).reduce((sum, kan) => sum + kan.cleanings.reduce((s, cl) => s + cl.meters, 0), 0));
+            const totalData = customers.map(c => c.kitchens.flatMap(k => k.kanals).reduce((sum, kan) => sum + kan.length, 0));
+            new Chart(ctx, { type: 'bar', data: { labels, datasets: [{ label: 'Cleaned', data: cleanedData }, { label: 'Total', data: totalData }] }, options: { scales: { y: { beginAtZero: true } } } });
+
+            // Neglected: Kanals not cleaned > frequency days
+            const neglectedCtx = document.getElementById('neglectedChart').getContext('2d');
+            const neglectedLabels = customers.map(c => c.name);
+            const neglectedData = customers.map(c => {
+                const now = new Date();
+                return c.kitchens.flatMap(k => k.kanals.filter(kan => {
+                    const lastClean = kan.cleanings.length ? new Date(kan.cleanings[kan.cleanings.length-1].date) : new Date(0);
+                    return (now - lastClean) > c.frequency * 86400000;
+                })).length;
+            });
+            new Chart(neglectedCtx, { type: 'doughnut', data: { labels: neglectedLabels, datasets: [{ data: neglectedData }] } });
+
+            const ul = document.getElementById('neglectedList');
+            ul.innerHTML = customers.flatMap(c => c.kitchens.flatMap(k => k.kanals.filter(kan => {
+                const last = kan.cleanings.length ? new Date(kan.cleanings[kan.cleanings.length-1].date) : new Date(0);
+                return (new Date() - last) > c.frequency * 86400000;
+            }).map(kan => `<li>${c.name} - ${k.name} - Kanal ${kan.id}</li>`))).join('');
+        }
+
+        // Problems
+        function loadProblems() {
+            // Unsolved
+            const unsolvedDiv = document.getElementById('unsolvedProblems');
+            const unsolved = problems.filter(p => !p.solved);
+            unsolvedDiv.innerHTML = unsolved.length ? `<strong>Unsolved (${unsolved.length}):</strong> ${unsolved.map(p => `${p.place} - ${p.kanal}: ${p.desc}`).join(', ')}` : 'No unsolved problems.';
+
+            // All problems table
+            const tbody = document.querySelector('#problemTable tbody');
+            tbody.innerHTML = problems.map(p => `<tr><td>${p.place}</td><td>${p.kanal}</td><td>${p.desc}</td><td>${p.dateNoticed}</td><td>${p.solved ? 'Solved' : 'Open'} ${p.solved ? '' : `<button onclick="solveProblem('${p.id}')">Solve</button>`}</td></tr>`).join('');
+
+            // Solved
+            const solvedTbody = document.querySelector('#solvedTable tbody');
+            solvedTbody.innerHTML = problems.filter(p => p.solved).map(p => `<tr><td>${p.place}</td><td>${p.kanal}</td><td>${p.desc}</td><td>${p.dateNoticed}</td><td>${p.solved.date}</td><td>${p.solved.by}</td><td>${p.solved.time} days</td></tr>`).join('');
+        }
+
+        function solveProblem(id) {
+            const desc = prompt('How solved?');
+            const by = prompt('Solved by:');
+            const problem = problems.find(p => p.id === id);
+            if (problem && desc && by) {
+                const noticed = new Date(problem.dateNoticed);
+                const solvedDate = new Date();
+                const time = Math.round((solvedDate - noticed) / 86400000);
+                problem.solved = { date: solvedDate.toISOString().split('T')[0], by, time };
+                saveData('problems', problems);
+                loadProblems();
+            }
+        }
+
+        // To add problem: Integrate in kanal detail, but for now, button or prompt in log
+        // Example: In logCleaning, after cleaning, prompt for problem
+        // Add to code: const probDesc = prompt('Any problem noticed?');
+        // if (probDesc) { problems.push({id: Date.now(), place: cust.name, kanal: kanal.id, desc: probDesc, dateNoticed: date, solved: false}); saveData('problems', problems); }
+
+        // Calendar
+        function initCalendar() {
+            const calendarEl = document.getElementById('calendar');
+            const calendar = new FullCalendar.Calendar(calendarEl, {
+                initialView: 'dayGridMonth',
+                events: cleanings.map(cl => ({ title: customers.find(c => c.id === cl.customerId).name, date: cl.date })),
+                eventClick: (info) => {
+                    const dayCleanings = cleanings.filter(cl => cl.date === info.event.startStr);
+                    alert(`Cleaned: ${dayCleanings.map(cl => customers.find(c => c.id === cl.customerId).name).join(', ')}`);
+                }
+            });
+            calendar.render();
+        }
+
+        // Inventory
+        document.getElementById('materialForm').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const id = document.getElementById('materialId').value || Date.now().toString();
+            const name = document.getElementById('materialName').value;
+            const qty = parseInt(document.getElementById('quantity').value);
+            const mat = { id, name, quantity: qty, issued: [] };
+            const index = inventory.findIndex(m => m.id === id);
+            if (index > -1) inventory[index].quantity += qty; // Add stock
+            else inventory.push(mat);
+            saveData('inventory', inventory);
+            loadInventory();
+            document.getElementById('materialForm').reset();
+        });
+
+        function loadInventory() {
+            const tbody = document.querySelector('#inventoryTable tbody');
+            tbody.innerHTML = inventory.map(m => `<tr><td>${m.name}</td><td>${m.quantity}</td><td>${m.issued.length}</td></tr>`).join('');
+            document.getElementById('issueMaterial').innerHTML = inventory.map(m => `<option value="${m.id}">${m.name}</option>`).join('');
+        }
+
+        function issueMaterial() {
+            const matId = document.getElementById('issueMaterial').value;
+            const qty = parseInt(document.getElementById('issueQty').value);
+            const workerId = document.getElementById('issueWorker').value;
+            const mat = inventory.find(m => m.id === matId);
+            if (mat && qty <= mat.quantity) {
+                mat.quantity -= qty;
+                mat.issued.push({ date: new Date().toISOString().split('T')[0], worker: workerId, qty });
+                saveData('inventory', inventory);
+                loadInventory();
+            } else alert('Insufficient stock');
+        }
+
+        // Export & Share
+        function exportPDF() {
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF();
+            doc.text('Cleaning Journal Summary', 10, 10);
+            // Add tables etc. - simplified, add content from sections
+            doc.text(`Customers: ${customers.length}, Workers: ${workers.length}`, 10, 20);
+            doc.save('journal.pdf');
+        }
+
+        function shareViaWhatsApp() {
+            const text = 'Check my Cleaning Journal: ' + window.location.href;
+            window.open(`https://wa.me/?text=${encodeURIComponent(text)}`);
+        }
+
+        // Init
+        loadCustomers();
+        loadWorkers();
+        loadPerformance();
+    </script>
+</body>
+</html>
